@@ -1,0 +1,14 @@
+C:\Users\sheep\RiderProjects\GuandanDemo\GuandanDemo\bin\Debug\net10.0\GuandanDemo.exe
+C:\Users\sheep\RiderProjects\GuandanDemo\GuandanDemo\bin\Debug\net10.0\GuandanDemo.deps.json
+C:\Users\sheep\RiderProjects\GuandanDemo\GuandanDemo\bin\Debug\net10.0\GuandanDemo.runtimeconfig.json
+C:\Users\sheep\RiderProjects\GuandanDemo\GuandanDemo\bin\Debug\net10.0\GuandanDemo.dll
+C:\Users\sheep\RiderProjects\GuandanDemo\GuandanDemo\bin\Debug\net10.0\GuandanDemo.pdb
+C:\Users\sheep\RiderProjects\GuandanDemo\GuandanDemo\obj\Debug\net10.0\GuandanDemo.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\sheep\RiderProjects\GuandanDemo\GuandanDemo\obj\Debug\net10.0\GuandanDemo.AssemblyInfoInputs.cache
+C:\Users\sheep\RiderProjects\GuandanDemo\GuandanDemo\obj\Debug\net10.0\GuandanDemo.AssemblyInfo.cs
+C:\Users\sheep\RiderProjects\GuandanDemo\GuandanDemo\obj\Debug\net10.0\GuandanDemo.csproj.CoreCompileInputs.cache
+C:\Users\sheep\RiderProjects\GuandanDemo\GuandanDemo\obj\Debug\net10.0\GuandanDemo.dll
+C:\Users\sheep\RiderProjects\GuandanDemo\GuandanDemo\obj\Debug\net10.0\refint\GuandanDemo.dll
+C:\Users\sheep\RiderProjects\GuandanDemo\GuandanDemo\obj\Debug\net10.0\GuandanDemo.pdb
+C:\Users\sheep\RiderProjects\GuandanDemo\GuandanDemo\obj\Debug\net10.0\GuandanDemo.genruntimeconfig.cache
+C:\Users\sheep\RiderProjects\GuandanDemo\GuandanDemo\obj\Debug\net10.0\ref\GuandanDemo.dll
