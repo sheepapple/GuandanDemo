@@ -110,6 +110,67 @@ public static class TableView
         Console.WriteLine(bar);
     }
 
+    // Asked between hands when the losing team took both 3rd and 4th (a 1-2 win for
+    // the other team) — neither of them ever finished, so there's no natural "who
+    // paid the higher tribute" to fall back on. The team picks who leads.
+    public static int PromptChooseLeader(IReadOnlyList<string> names, int seatA, int seatB)
+    {
+        ClearScreen();
+        var bar = new string('=', Width);
+        Console.WriteLine();
+        Console.WriteLine(bar);
+        Console.WriteLine(Center("CHOOSE YOUR LEAD"));
+        Console.WriteLine(bar);
+        Console.WriteLine();
+        Console.WriteLine($"  Team {TeamName(seatA)} finished 3rd and 4th last hand.");
+        Console.WriteLine("  Which of you leads the next hand?");
+        Console.WriteLine();
+        Console.WriteLine($"   [0] {names[seatA]}");
+        Console.WriteLine($"   [1] {names[seatB]}");
+        Console.WriteLine();
+
+        while (true)
+        {
+            Console.Write("  > ");
+            var input = (Console.ReadLine() ?? "").Trim();
+            if (input == "0") return seatA;
+            if (input == "1") return seatB;
+            Console.WriteLine("  ! Enter 0 or 1.");
+        }
+    }
+
+    // Shown between hands: each team's current level and the level the next hand
+    // will be played at (set by the previous hand's winning team).
+    public static void RenderMatchStatus(IReadOnlyList<int> teamLevel, int nextLevel)
+    {
+        var bar = new string('=', Width);
+        Console.WriteLine();
+        Console.WriteLine(bar);
+        Console.WriteLine(Center("MATCH STATUS"));
+        Console.WriteLine(bar);
+        Console.WriteLine();
+        Console.WriteLine($"   Team A level: {RankStr((Rank)teamLevel[0])}   Team B level: {RankStr((Rank)teamLevel[1])}");
+        Console.WriteLine($"   Next hand plays at level {RankStr((Rank)nextLevel)}.");
+        Console.WriteLine();
+        Console.Write("  > press Enter for the next hand ");
+        Console.ReadLine();
+    }
+
+    // A team's level has reached Ace — the match ends immediately, no hand is
+    // played at level Ace (Ace-specific win/demotion rules are a later slice).
+    public static void RenderMatchWinner(int winnerTeam)
+    {
+        var bar = new string('=', Width);
+        Console.WriteLine();
+        Console.WriteLine(bar);
+        Console.WriteLine(Center("MATCH OVER"));
+        Console.WriteLine(bar);
+        Console.WriteLine();
+        var teamLetter = winnerTeam == 0 ? "A" : "B";
+        Console.WriteLine($"   Team {teamLetter} reaches level Ace and wins the match!");
+        Console.WriteLine(bar);
+    }
+
     // ---------- display helpers ----------
 
     // Human-readable one-liner for a hand, e.g. "Pair  7♥ 7♠" or "Straight  3♣ 4♦ 5♠ 6♥ 7♠".

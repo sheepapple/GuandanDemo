@@ -7,36 +7,67 @@ using GuandanDemo.Generation;
 
 public static class GameLoop
 {
+    private static readonly List<string> Names =
+        ["Team A Player 1", "Team B Player 1", "Team A Player 2", "Team B Player 2"];
 
+    // ---------- MATCH LOOP ----------
+    // Plays hands back to back, carrying each team's level across the match, until a
+    // team is promoted to level Ace (14) — that team wins the match outright, and no
+    // hand is ever played at level Ace. Between hands, only the leader is resolved
+    // here; the tribute card exchange is a later slice (see PLANNING.md).
     public static void Run()
     {
-        // ---------- SETUP ----------
-        var level = 2; // Defaults to 2 for now since just one round rn
-            
-        var deck = GenerateDeck.Generate(); 
+        var match = new MatchState();
         var rng = new Random();
-        GenerateDeck.Shuffle(deck, rng);
 
-        var hands = Deal(deck, level);            // List<List<Card>>, 27 each, sorted low->high (level order)
-        List<String> names = ["Team A Player 1", "Team B Player 1", "Team A Player 2", "Team B Player 2"];  // index = seat; {0,2}=Team A, {1,3}=Team B
+        var level = 2;
+        var leader = rng.Next(4);          // hand 1 only: no previous result to derive a leader from
+        HandResult? lastResult = null;
 
+        while (match.MatchWinnerTeam is null)
+        {
+            var deck = GenerateDeck.Generate();
+            GenerateDeck.Shuffle(deck, rng);
+            var hands = Deal(deck, level);
+
+            if (lastResult is not null)
+                leader = ResolveNextLeader(Names, lastResult);
+
+            var result = PlayHand(Names, hands, level, leader);
+
+            match.TeamLevel[result.WinnerTeam] += result.Points;
+            if (match.TeamLevel[result.WinnerTeam] >= 14)
+            {
+                match.MatchWinnerTeam = result.WinnerTeam;
+                TableView.RenderMatchWinner(result.WinnerTeam);
+                break;
+            }
+
+            level = match.TeamLevel[result.WinnerTeam];   // winner is the new declarer team
+            lastResult = result;
+            TableView.RenderMatchStatus(match.TeamLevel, level);
+        }
+    }
+
+    // ---------- HAND ----------
+    // Plays a single hand to completion from already-dealt hands and a starting leader,
+    // and returns its result. Owns none of the match-spanning state (level progression,
+    // leader-for-next-hand) — that's the caller's job.
+    private static HandResult PlayHand(
+        IReadOnlyList<string> names,
+        List<List<Card>> hands,
+        int level,
+        int startingLeader)
+    {
         // ---------- STATE (owned + mutated ONLY here) ----------
-        // current            = rng.Next(4)     // random starting leader
-        // leading            = null            // standing play on the table; null => current leads freely
-        // leaderSeat         = current         // who owns the standing play
-        // consecutivePasses  = 0
-        // liveCount          = 4               // players still holding cards; single source of truth
-        // finishOrder        = []              // seats in order they emptied
-        // handOver           = false
-
-        var current = rng.Next(4); // random turn start for now
+        var current = startingLeader;
         Hand? leading = null; // leading hand, null => current starts the trick
         var leaderSeat = current;
         var consecutivePasses = 0;
         var liveCount = 4;
         List<int> finishOrder = [];
         var roundOver = false; // conditional on whether a team has both finished or not
-        
+
         // ---------- MAIN LOOP ----------
         while (!roundOver)
         {
@@ -49,7 +80,7 @@ public static class GameLoop
                 case Passed:
                     consecutivePasses++;
                     break;
-                
+
                 case Played played:
                     leading = played.Hand;
                     leaderSeat = current;
@@ -64,10 +95,11 @@ public static class GameLoop
                             roundOver = true;
                             break;
                         }
-                        
-                        // If you want the players teammate to immediately get next turn uncomment this block:
-                        // current = Partner(current);
-                        // continue;    // skip trick-check + normal advance
+
+                        // Teammate gets inserted next, ahead of the remaining opponents, rather
+                        // than waiting for normal seat rotation to reach them.
+                        current = Partner(current);
+                        continue;    // skip trick-check + normal advance
                     }
                     break;
             }
@@ -86,7 +118,7 @@ public static class GameLoop
                 current = nextLeader;
                 continue;
             }
-            
+
             current = NextLiveSeat(current, hands);
         }
 
@@ -108,6 +140,20 @@ public static class GameLoop
         };
 
         TableView.RenderResults(names, finishOrder, winnerTeam, winType, points);
+
+        return new HandResult(finishOrder, winnerTeam, winType, points);
+    }
+
+    // ---------- LEADER RESOLUTION ----------
+    // No tribute card exchange yet (see PLANNING.md) — this just works out who leads.
+    // Exactly one seat missing from FinishOrder (1-3 / 1-4 win) => that seat leads,
+    // since they're the sole player who never finished. Two seats missing (1-2 win)
+    // => the losing team took 3rd AND 4th but never finished in that relative order,
+    // so the table is asked which of the two leads.
+    private static int ResolveNextLeader(IReadOnlyList<string> names, HandResult last)
+    {
+        var missing = Enumerable.Range(0, 4).Where(s => !last.FinishOrder.Contains(s)).ToList();
+        return missing.Count == 1 ? missing[0] : TableView.PromptChooseLeader(names, missing[0], missing[1]);
     }
 
     // ---------- TURN ----------
