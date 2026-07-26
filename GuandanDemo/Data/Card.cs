@@ -4,8 +4,16 @@ public abstract record Card;
 public sealed record StandardCard(Rank Rank, Suit Suit) : Card;
 public sealed record Joker(JokerColor Color) : Card;
 
+public sealed record WildCard(Card BaseCard, Rank AssignedRank, Suit AssignedSuit) : Card;
+
 public static class CardExtensions
 {
+    public static bool isWildCard(this Card card, int level) => card switch
+    {
+        StandardCard c when (int) c.Rank == level && c.Suit == Suit.Hearts => true,
+            _ => false
+    };
+    
     public static int NaturalRank(this Card card) => card switch
     {
         StandardCard c => (int)c.Rank,
