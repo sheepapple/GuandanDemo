@@ -62,17 +62,7 @@ public static class TableView
 
         // --- current player's hand, indexed for selection ---
         Console.WriteLine($"  {names[current]}'s hand:");
-        var hand = hands[current];
-        const int perLine = 7;
-        Console.Write("   ");
-        for (int i = 0; i < hand.Count; i++)
-        {
-            var cell = CardStr(hand[i], level);
-            Console.Write($"[{i,2}] {cell,-4} ");
-            if ((i + 1) % perLine == 0 && i + 1 < hand.Count)
-                Console.Write("\n   ");
-        }
-        Console.WriteLine();
+        WriteHand(hands[current], level);
         Console.WriteLine();
 
         // --- actions + optional notice; the controller prints the "> " prompt itself ---
@@ -110,9 +100,8 @@ public static class TableView
         Console.WriteLine(bar);
     }
 
-    // Asked between hands when the losing team took both 3rd and 4th (a 1-2 win for
-    // the other team) — neither of them ever finished, so there's no natural "who
-    // paid the higher tribute" to fall back on. The team picks who leads.
+    // Asked when the two tribute cards tie in rank — there's no natural "who paid the
+    // higher card" to determine the leader, so the two payers agree between themselves.
     public static int PromptChooseLeader(IReadOnlyList<string> names, int seatA, int seatB)
     {
         ClearScreen();
@@ -122,7 +111,7 @@ public static class TableView
         Console.WriteLine(Center("CHOOSE YOUR LEAD"));
         Console.WriteLine(bar);
         Console.WriteLine();
-        Console.WriteLine($"  Team {TeamName(seatA)} finished 3rd and 4th last hand.");
+        Console.WriteLine("  Your tribute cards tied in rank.");
         Console.WriteLine("  Which of you leads the next hand?");
         Console.WriteLine();
         Console.WriteLine($"   [0] {names[seatA]}");
@@ -136,6 +125,189 @@ public static class TableView
             if (input == "0") return seatA;
             if (input == "1") return seatB;
             Console.WriteLine("  ! Enter 0 or 1.");
+        }
+    }
+
+    // Asked when the two tribute cards tie in rank — the two recipients agree between
+    // themselves which of the (identically ranked) cards they each take.
+    public static bool PromptSwapTiedCards(
+        IReadOnlyList<string> names, int recipientA, int recipientB, Card cardA, Card cardB, int level)
+    {
+        ClearScreen();
+        var bar = new string('=', Width);
+        Console.WriteLine();
+        Console.WriteLine(bar);
+        Console.WriteLine(Center("CHOOSE YOUR TRIBUTE CARD"));
+        Console.WriteLine(bar);
+        Console.WriteLine();
+        Console.WriteLine("  The two tribute cards tied in rank — decide who takes which:");
+        Console.WriteLine();
+        Console.WriteLine($"   [0] {names[recipientA]} takes {CardStr(cardA, level)}, {names[recipientB]} takes {CardStr(cardB, level)}");
+        Console.WriteLine($"   [1] {names[recipientA]} takes {CardStr(cardB, level)}, {names[recipientB]} takes {CardStr(cardA, level)}");
+        Console.WriteLine();
+
+        while (true)
+        {
+            Console.Write("  > ");
+            var input = (Console.ReadLine() ?? "").Trim();
+            if (input == "0") return false; // no swap
+            if (input == "1") return true;  // swap
+            Console.WriteLine("  ! Enter 0 or 1.");
+        }
+    }
+
+    // The payer's hotseat turn: shows the forced highest non-wild card, requires them
+    // to select it explicitly rather than moving it automatically. Returns the chosen
+    // hand index (suit choice is free among ties, rank/wildness is validated).
+    public static int PromptDonate(
+        IReadOnlyList<string> names, IReadOnlyList<List<Card>> hands, int payerSeat, Card requiredCard,
+        string recipientLabel, int level)
+    {
+        PromptReady(names[payerSeat]);
+        var hand = hands[payerSeat];
+        string? notice = null;
+
+        while (true)
+        {
+            ClearScreen();
+            var bar = new string('=', Width);
+            Console.WriteLine();
+            Console.WriteLine(bar);
+            Console.WriteLine(Center("TRIBUTE"));
+            Console.WriteLine(bar);
+            Console.WriteLine();
+            Console.WriteLine($"  You must give your highest card to {recipientLabel}.");
+            Console.WriteLine($"  Your highest card is: {CardStr(requiredCard, level)}");
+            Console.WriteLine();
+            WriteHand(hand, level);
+            Console.WriteLine();
+            Console.WriteLine("  Actions:  donate <index>");
+            if (notice is not null) Console.WriteLine($"  ! {notice}");
+            Console.Write("  > ");
+
+            var input = (Console.ReadLine() ?? "").Trim().ToLowerInvariant();
+            var body = input.StartsWith("donate") ? input[6..].Trim() : input;
+
+            if (!int.TryParse(body, out var idx) || idx < 0 || idx >= hand.Count)
+            {
+                notice = "Give the index of the card shown above.";
+                continue;
+            }
+
+            var candidate = hand[idx];
+            if (candidate.IsWild(level) || candidate.LevelRank(level) != requiredCard.LevelRank(level))
+            {
+                notice = "That's not your highest non-wild card.";
+                continue;
+            }
+
+            return idx;
+        }
+    }
+
+    // The payer's hotseat turn when they (or their team, for a 1-2 win) can cancel
+    // tribute by holding red jokers. Requires them to select exactly `count` red
+    // jokers from their own hand — nothing is surrendered, this only confirms/reveals.
+    public static void PromptRevealRedJokers(
+        IReadOnlyList<string> names, IReadOnlyList<List<Card>> hands, int seat, int count, int level)
+    {
+        PromptReady(names[seat]);
+        var hand = hands[seat];
+        string? notice = null;
+
+        while (true)
+        {
+            ClearScreen();
+            var bar = new string('=', Width);
+            Console.WriteLine();
+            Console.WriteLine(bar);
+            Console.WriteLine(Center("TRIBUTE"));
+            Console.WriteLine(bar);
+            Console.WriteLine();
+            Console.WriteLine($"  You can rebel! You hold {count} red joker(s).");
+            Console.WriteLine();
+            WriteHand(hand, level);
+            Console.WriteLine();
+            Console.WriteLine($"  Actions:  rebel <indices>   (reveal your {count} red joker(s))");
+            if (notice is not null) Console.WriteLine($"  ! {notice}");
+            Console.Write("  > ");
+
+            var input = (Console.ReadLine() ?? "").Trim().ToLowerInvariant();
+            var body = input.StartsWith("rebel") ? input[5..].Trim() : input;
+            var tokens = body.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries);
+
+            var indices = new List<int>();
+            var bad = tokens.Length != count;
+            foreach (var t in tokens)
+            {
+                if (!int.TryParse(t, out var idx) || idx < 0 || idx >= hand.Count || indices.Contains(idx))
+                {
+                    bad = true;
+                    break;
+                }
+                indices.Add(idx);
+            }
+
+            if (!bad && indices.Any(i => hand[i] is not Joker { Color: JokerColor.Red }))
+                bad = true;
+
+            if (bad)
+            {
+                notice = $"Select exactly {count} distinct red joker(s) shown above.";
+                continue;
+            }
+
+            return;
+        }
+    }
+
+    // The recipient's hotseat turn: pick an unwanted card to give back in exchange —
+    // rank 10 or lower, non-wild, and not the identical card they just received.
+    public static int PromptReturnGift(
+        IReadOnlyList<string> names, IReadOnlyList<List<Card>> hands, int recipientSeat, Card tributeCard,
+        int level)
+    {
+        PromptReady(names[recipientSeat]);
+        var hand = hands[recipientSeat];
+        string? notice = null;
+
+        while (true)
+        {
+            ClearScreen();
+            var bar = new string('=', Width);
+            Console.WriteLine();
+            Console.WriteLine(bar);
+            Console.WriteLine(Center("TRIBUTE — RETURN GIFT"));
+            Console.WriteLine(bar);
+            Console.WriteLine();
+            Console.WriteLine($"  You received {CardStr(tributeCard, level)}. Give back an unwanted card:");
+            Console.WriteLine("  rank 10 or lower, not wild, and not the card you just received.");
+            Console.WriteLine();
+            WriteHand(hand, level);
+            Console.WriteLine();
+            Console.WriteLine("  Actions:  give <index>");
+            if (notice is not null) Console.WriteLine($"  ! {notice}");
+            Console.Write("  > ");
+
+            var input = (Console.ReadLine() ?? "").Trim().ToLowerInvariant();
+            var body = input.StartsWith("give") ? input[4..].Trim() : input;
+
+            if (!int.TryParse(body, out var idx) || idx < 0 || idx >= hand.Count)
+            {
+                notice = "Give the index of the card shown above.";
+                continue;
+            }
+
+            var candidate = hand[idx];
+            var naturalTooHigh = candidate is StandardCard sc && (int)sc.Rank > (int)Rank.Ten;
+            var isJoker = candidate is Joker;
+            if (isJoker || naturalTooHigh || candidate.IsWild(level) || candidate == tributeCard)
+            {
+                notice = "That card isn't a legal return gift.";
+                continue;
+            }
+
+            return idx;
         }
     }
 
@@ -169,6 +341,21 @@ public static class TableView
         var teamLetter = winnerTeam == 0 ? "A" : "B";
         Console.WriteLine($"   Team {teamLetter} reaches level Ace and wins the match!");
         Console.WriteLine(bar);
+    }
+
+    // Indexed hand listing shared by every "pick a card from your hand" prompt.
+    private static void WriteHand(IReadOnlyList<Card> hand, int level)
+    {
+        const int perLine = 7;
+        Console.Write("   ");
+        for (int i = 0; i < hand.Count; i++)
+        {
+            var cell = CardStr(hand[i], level);
+            Console.Write($"[{i,2}] {cell,-4} ");
+            if ((i + 1) % perLine == 0 && i + 1 < hand.Count)
+                Console.Write("\n   ");
+        }
+        Console.WriteLine();
     }
 
     // ---------- display helpers ----------

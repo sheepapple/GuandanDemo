@@ -29,14 +29,9 @@ seat. No tribute before hand 1.
 **Per hand, repeated until the match ends:**
 
 1. Generate + shuffle a deck, deal 27 cards to each seat at the current `level`.
-2. **If this isn't hand 1**, resolve who leads from `lastResult.FinishOrder`
-   (no card exchange yet — that's the deferred tribute slice below):
-   - If exactly **one** seat is missing from `FinishOrder` (the 1-3 / 1-4
-     case — a single player never emptied their hand), that seat leads
-     automatically.
-   - If **two** seats are missing (the 1-2 case — the losing team occupies
-     both 3rd and 4th, and neither ever finished so their relative order is
-     unknown), prompt the table to choose which of the two leads.
+2. **If this isn't hand 1**, run the tribute exchange (`Tribute.Resolve`)
+   against the freshly dealt hands — see "House rules" below for exactly who
+   pays what. It mutates `hands` in place and returns this hand's `leader`.
 3. Play the hand: the existing trick-taking loop, starting from `leader` at
    `level`, until one team empties both hands. Produces a `HandResult`.
 4. `TeamLevel[result.WinnerTeam] += result.Points`.
@@ -44,10 +39,6 @@ seat. No tribute before hand 1.
    wins. Stop — no hand is played at level Ace.
 6. Otherwise: `level = TeamLevel[result.WinnerTeam]` (the winner is now the
    declarer team setting next hand's level), `lastResult = result`, go to 1.
-
-**Deferred:** the tribute card exchange (reveal highest card, cancellation
-via red jokers, return gift) described under "House rules" below is not
-part of this slice — leader resolution above stands in for it for now.
 
 ## House rules for this game (deviations from the reference rules called out)
 
@@ -139,22 +130,20 @@ with state that survives between them.
 
 ## Task checklist
 
-**Current slice** (score, level, and leader determination — no card exchange yet):
-- [ ] `MatchState` model with per-team level, starts both at 2
-- [ ] `HandResult` record (`FinishOrder`, `WinnerTeam`, `WinType`, `Points`)
-- [ ] Extract `GameLoop.Run`'s single-hand body into `PlayHand(names, hands, level, startingLeader) -> HandResult`
-- [ ] Outer loop in `Run()`: deal → resolve leader → `PlayHand` → apply points → check Ace → repeat
-- [ ] Leader resolution: the seat missing from `FinishOrder` leads automatically (1-3/1-4 case); if the
-      losing team occupies both 3rd and 4th (1-2 case, two seats missing), prompt the table for which of
-      the two leads
-- [ ] Match-end / status display: level shown per hand, match-winner banner at Ace
+**Score, level, and leader determination:**
+- [X] `MatchState` model with per-team level, starts both at 2
+- [X] `HandResult` record (`FinishOrder`, `WinnerTeam`, `WinType`, `Points`)
+- [X] Extract `GameLoop.Run`'s single-hand body into `PlayHand(names, hands, level, startingLeader) -> HandResult`
+- [X] Outer loop in `Run()`: deal → resolve leader → `PlayHand` → apply points → check Ace → repeat
+- [X] Match-end / status display: level shown per hand, match-winner banner at Ace
 
-**Deferred to a later slice** (tribute card exchange — no code yet):
-- [ ] Tribute helpers: highest non-wild single card, red-joker-holding check (solo + pair)
-- [ ] Tribute resolution logic for 1-2 win (higher/lower split, cancellation, equal-rank tie-break)
-- [ ] Tribute resolution logic for 1-3 / 1-4 win (single payer, cancellation)
-- [ ] Return-gift selection (rank ≤10, non-wild, distinct from tribute card)
-- [ ] Console UI for tribute reveal + return-gift picking (extend `TableView`)
+**Tribute card exchange** (`Logic/Tribute.cs`):
+- [X] Tribute helpers: highest non-wild single card, red-joker-holding check (solo + pair)
+- [X] Tribute resolution logic for 1-2 win (higher/lower split, cancellation, equal-rank tie-break)
+- [X] Tribute resolution logic for 1-3 / 1-4 win (single payer, cancellation)
+- [X] Return-gift selection (rank ≤10, non-wild, distinct from tribute card)
+- [X] Console UI for tribute reveal + return-gift picking (extend `TableView`)
+- [ ] Play-test the tribute flow end to end (solo, 1-2 split, tie, and both rebel cases)
 - [ ] Update `README.md` checklist to point at this doc / mark items done
 
 ## Notes / assumptions to revisit later

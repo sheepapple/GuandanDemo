@@ -22,4 +22,9 @@ public static class CardExtensions
         Joker { Color: JokerColor.Red }   => 17,
         _ => throw new ArgumentOutOfRangeException(nameof(card))
     };
+
+    // Only the level card in hearts is wild — the other three suits at that rank are
+    // just ordinary (if powerful) cards. Jokers are never wild.
+    public static bool IsWild(this Card card, int level) =>
+        card is StandardCard { Suit: Suit.Hearts } c && (int)c.Rank == level;
 }

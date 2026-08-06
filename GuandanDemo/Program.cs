@@ -13,8 +13,8 @@ public static class GameLoop
     // ---------- MATCH LOOP ----------
     // Plays hands back to back, carrying each team's level across the match, until a
     // team is promoted to level Ace (14) — that team wins the match outright, and no
-    // hand is ever played at level Ace. Between hands, only the leader is resolved
-    // here; the tribute card exchange is a later slice (see PLANNING.md).
+    // hand is ever played at level Ace. Between hands, Tribute.Resolve mutates the
+    // freshly dealt hands (tribute + return-gift cards) and resolves who leads.
     public static void Run()
     {
         var match = new MatchState();
@@ -31,7 +31,7 @@ public static class GameLoop
             var hands = Deal(deck, level);
 
             if (lastResult is not null)
-                leader = ResolveNextLeader(Names, lastResult);
+                leader = Tribute.Resolve(Names, hands, lastResult, level);
 
             var result = PlayHand(Names, hands, level, leader);
 
@@ -142,18 +142,6 @@ public static class GameLoop
         TableView.RenderResults(names, finishOrder, winnerTeam, winType, points);
 
         return new HandResult(finishOrder, winnerTeam, winType, points);
-    }
-
-    // ---------- LEADER RESOLUTION ----------
-    // No tribute card exchange yet (see PLANNING.md) — this just works out who leads.
-    // Exactly one seat missing from FinishOrder (1-3 / 1-4 win) => that seat leads,
-    // since they're the sole player who never finished. Two seats missing (1-2 win)
-    // => the losing team took 3rd AND 4th but never finished in that relative order,
-    // so the table is asked which of the two leads.
-    private static int ResolveNextLeader(IReadOnlyList<string> names, HandResult last)
-    {
-        var missing = Enumerable.Range(0, 4).Where(s => !last.FinishOrder.Contains(s)).ToList();
-        return missing.Count == 1 ? missing[0] : TableView.PromptChooseLeader(names, missing[0], missing[1]);
     }
 
     // ---------- TURN ----------
