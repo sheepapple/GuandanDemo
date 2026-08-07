@@ -1,4 +1,5 @@
 using GuandanDemo.Data;
+using GuandanDemo.Logic;
 
 namespace GuandanDemo.Generation;
 

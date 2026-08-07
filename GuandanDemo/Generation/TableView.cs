@@ -110,6 +110,53 @@ public static class TableView
         Console.WriteLine(bar);
     }
 
+    public static (Rank rank, Suit suit) PromptWildCard(int level)
+    { 
+        var suits = Enum.GetValues<Suit>();
+        var ranks = Enum.GetValues<Rank>();
+
+        var all52Cards = new List<(Rank Rank, Suit Suit)>();
+        foreach (Suit s in suits)
+        {
+            foreach (Rank r in ranks)
+            {
+                all52Cards.Add((r, s));
+            }
+        }
+
+        Console.WriteLine();
+        Console.WriteLine($"Heart {RankStr((Rank)level)} selected!");
+        Console.WriteLine("  Select which card your Wild Card will represent:");
+        Console.WriteLine("  -------------------------------------------------");
+
+        const int perLine = 13; // 13 cards per row
+        for (int i = 0; i < all52Cards.Count; i++)
+        {
+            var (rank, suit) = all52Cards[i];
+            var cardDisplay = $"{RankStr(rank)}{SuitStr(suit)}";
+
+            Console.Write($"[{i,2}] {cardDisplay,-3} ");
+
+            if ((i + 1) % perLine == 0)
+            {
+                Console.WriteLine();
+            }
+        }
+
+        Console.WriteLine();
+
+        while (true)
+        {
+            Console.Write("  Enter card choice (0-51): ");
+            var input = Console.ReadLine();
+            if (int.TryParse(input, out int choice) && choice >= 0 && choice < all52Cards.Count)
+            {
+                return all52Cards[choice];
+            }
+            Console.WriteLine("  ! Invalid index. Please choose a number between 0 and 51.");
+        }
+    }
+
     // ---------- display helpers ----------
 
     // Human-readable one-liner for a hand, e.g. "Pair  7♥ 7♠" or "Straight  3♣ 4♦ 5♠ 6♥ 7♠".
@@ -146,6 +193,7 @@ public static class TableView
     {
         StandardCard c => $"{RankStr(c.Rank)}{SuitStr(c.Suit)}{((int)c.Rank == level ? "*" : "")}",
         Joker j        => j.Color == JokerColor.Red ? "RJ" : "BJ",
+        WildCard w     => $"{RankStr(w.AssignedRank)}{SuitStr(w.AssignedSuit)}({RankStr((Rank)level)}{SuitStr(Suit.Hearts)})",
         _              => "?"
     };
 
@@ -184,4 +232,6 @@ public static class TableView
         try { Console.Clear(); }
         catch (IOException) { Console.WriteLine("\n\n"); }
     }
+    
+    
 }

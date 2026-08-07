@@ -1,6 +1,8 @@
 ﻿// Central game loop
 // Read the rules at https://www.pagat.com/climbing/guan_dan.html
 
+using System.Runtime.CompilerServices;
+
 namespace GuandanDemo.Logic;
 using GuandanDemo.Data;
 using GuandanDemo.Generation;
@@ -11,8 +13,8 @@ public static class GameLoop
     public static void Run()
     {
         // ---------- SETUP ----------
+
         var level = 2; // Defaults to 2 for now since just one round rn
-            
         var deck = GenerateDeck.Generate(); 
         var rng = new Random();
         GenerateDeck.Shuffle(deck, rng);
@@ -184,7 +186,10 @@ public static class GameLoop
             }
 
             var selected = indices.OrderBy(i => i).Select(i => hand[i]).ToList();
-            var played = Hand.TryCreate(selected, level);
+
+            var playedCards = ResolveWildCards(selected, level);
+            
+            var played = Hand.TryCreate(playedCards, level);
             if (played is null)
             {
                 notice = "That's not a valid combination.";
@@ -242,5 +247,25 @@ public static class GameLoop
             hand.Sort((a, b) => a.LevelRank(level).CompareTo(b.LevelRank(level)));
 
         return hands;
+    }
+
+    private static List<Card> ResolveWildCards(List<Card> selected, int level)
+    {
+        var resolved = new List<Card>();
+
+        foreach (var card in selected)
+        {
+            if (card.isWildCard(level) && card is StandardCard standardCard)
+            {
+                var (chosenRank, chosenSuit) = TableView.PromptWildCard(level);
+                resolved.Add(new WildCard(standardCard, chosenRank, chosenSuit));
+            }
+            else
+            {
+                resolved.Add(card);
+            }
+        }
+
+        return resolved;
     }
 }
